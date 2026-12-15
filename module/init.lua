@@ -85,6 +85,9 @@ local AOB_HOVER_UNIT = "6A 05 B9 ? ? ? ? E8 ? ? ? ? 33 DB 3B C3 0F 84 ? ? ? ? 8B
 local AOB_CLICK_UNIT = "6A 05 B9 ? ? ? ? E8 ? ? ? ? 85 C0 74 ? B9 ? ? ? ? E8 ? ? ? ? B9 ? ? ? ? E8 ? ? "
   .. "? ? B9"
 local UNIT_CALL = 0x07
+-- A third one, earlier in the click handler: a click on one of your units selects it (also when
+-- it stands on a tower or wall) - push 5 / mov ecx, UnitsState / call getUnitInHitBox.
+local AOB_SELECT_UNIT = "6A 05 B9 ? ? ? ? E8 ? ? ? ? 8B F0 85 F6 74 ? 8B CE 69 C9 90 04 00 00 66 83 B9"
 -- The two places where the cursor looks for an enemy unit to attack: getUnitInHitBox(1).
 local ENEMY_SITES = {
   { pattern = "6A 04 6A 04 B9 ? ? ? ? E8 ? ? ? ? 6A 01 B9 ? ? ? ? E8 ? ? ? ? 8B D8 85 DB 0F 84", call = 0x15 },
@@ -347,6 +350,13 @@ local function patchAltStacking(shift, engines)
     GET_UNIT = getUnit,
   })
   local sites = { hover + UNIT_CALL, click + UNIT_CALL }
+  local selectFound, select = pcall(core.AOBScan, AOB_SELECT_UNIT)
+  if selectFound and readCallTarget(select, UNIT_CALL, "the unit search") == getUnit then
+    sites[#sites + 1] = select + UNIT_CALL
+  else
+    log(WARNING, MODULE_NAME .. ": Alt + click may still select a unit standing on a tower "
+      .. "(the unit selection click was not found)")
+  end
   for _, enemy in ipairs(ENEMY_SITES) do
     local site = scan(enemy.pattern, "where the cursor looks for enemies") + enemy.call
     if readCallTarget(site, 0, "the enemy search") ~= getUnit then
