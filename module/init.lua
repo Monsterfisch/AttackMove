@@ -354,7 +354,7 @@ local function patchAltStacking(shift, engines)
   if selectFound and readCallTarget(select, UNIT_CALL, "the unit search") == getUnit then
     sites[#sites + 1] = select + UNIT_CALL
   else
-    log(WARNING, MODULE_NAME .. ": Alt + click may still select a unit standing on a tower "
+    log(ERROR, MODULE_NAME .. ": Alt + click may still select a unit standing on a tower "
       .. "(the unit selection click was not found)")
   end
   for _, enemy in ipairs(ENEMY_SITES) do
