@@ -364,10 +364,12 @@ local function patchAltStacking(shift, engines)
     end
     sites[#sites + 1] = site
   end
+  local onto = "your own troops"
   if engines then
     local found, engine = pcall(core.AOBScan, ENGINE_SITE.pattern)
     if found and readCallTarget(engine + ENGINE_SITE.call, 0, "the siege engine search") == getUnit then
       sites[#sites + 1] = engine + ENGINE_SITE.call
+      onto = onto .. ", siege engines"
     else
       log(ERROR, MODULE_NAME .. ": Alt + click on your own siege engines still mans or leaves them "
         .. "(the siege engine search was not found)")
@@ -376,7 +378,7 @@ local function patchAltStacking(shift, engines)
   for _, site in ipairs(sites) do
     core.writeCode(site, { 0xE8, core.itob(core.getRelativeAddress(site, stub, -5)) })
   end
-  log(INFO, MODULE_NAME .. ": Alt + click moves onto your own troops, siege engines and into enemies")
+  log(INFO, MODULE_NAME .. ": Alt + click moves onto " .. onto .. " and into enemies")
 end
 
 local function enable(self, config)
