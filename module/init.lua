@@ -21,6 +21,8 @@
      The same goes for getUnitInHitBox(2), your own siege engine under the cursor, which would
      otherwise man the engine (engineers selected) or put its crew out (the engine selected).
 
+  3. Shift-click on an enemy with shooting troops: advance.lua.
+
   Every address is found by pattern scan or read out of the instruction that uses it, so the
   module runs on Stronghold Crusader.exe and Stronghold_Crusader_Extreme.exe alike.
 ]]
@@ -30,6 +32,7 @@ local MODULE_NAME = "attack-move"
 local DEFAULTS = {
   waypoints = { always = false, continue_move = false },
   stacking = { alt = false, engines = false },
+  targets = { advance = false },
 }
 
 -- How long after a route was ordered it still counts as "ordered, not started yet", in game
@@ -292,8 +295,8 @@ end
 -- The changes
 ---------------------------------------------------------------------------------------
 
-local function patchWaypoints(shift, continueMove, ticks)
-  local route = scan(AOB_ROUTE, "where a group walks its route")
+local function patchWaypoints(shift, continueMove, ticks, route)
+  route = route or scan(AOB_ROUTE, "where a group walks its route")
   local patrol = readOperand(shift, SHIFT_PATROL, "the patrol button")
   local tribes = patrol - TRIBES_PATROL
   local rallyCount = readOperand(shift, SHIFT_RALLY_COUNT, "the waypoint counter")
@@ -379,20 +382,34 @@ local function patchAltStacking(shift, engines)
   log(INFO, MODULE_NAME .. ": Alt + click moves onto your own troops, siege engines and into enemies")
 end
 
+local function prepareAdvance(shift, ticks)
+  local route = scan(AOB_ROUTE, "where a group walks its route")
+  return {
+    scan = scan, expectBytes = expectBytes, readOperand = readOperand, readCallTarget = readCallTarget,
+    originalBytes = originalBytes, assemble = assemble, jumpTo = jumpTo,
+    shift = core.readInteger(shift + SHIFT_FLAG), ticks = ticks, route = route,
+    tribes = readOperand(shift, SHIFT_PATROL, "the patrol button") - TRIBES_PATROL,
+    groupSize = readOperand(route, ROUTE_GROUP_SIZE, "the group size") * 4,
+    giveMove = readCallTarget(shift, SHIFT_GIVE_MOVE, "the move order"),
+    enemySite = scan(ENEMY_SITES[1].pattern, "where the cursor looks for enemies"),
+  }
+end
+
 local function enable(self, config)
   config = type(config) == "table" and config or {}
   local waypoints = setting(config, "waypoints", "always")
   local alt = setting(config, "stacking", "alt")
-  if not waypoints and not alt then
+  local advance = setting(config, "targets", "advance")
+  if not waypoints and not alt and not advance then
     return
   end
   local ticks
-  if waypoints then
+  if waypoints or advance then
     local found, site = pcall(core.AOBScan, AOB_TICKS)
     if found then
       ticks = core.readInteger(site + 8)
     else
-      log(ERROR, "Attack-move waypoints are off. The game tick counter was not found.")
+      log(ERROR, "Attack-move waypoints and advancing on a target are off. The game tick counter was not found.")
     end
   end
   if not ticks and not alt then return end
@@ -403,12 +420,22 @@ local function enable(self, config)
   end
   local found, shift = pcall(core.AOBScan, AOB_SHIFT)
   if not found then
-    if ticks then log(ERROR, "Attack-move waypoints are off. The Shift-click order was not found.") end
+    if ticks then log(ERROR, "Attack-move waypoints and advancing on a target are off. The Shift-click order was not found.") end
     if alt then log(ERROR, "Alt stacking is off. The Shift-click order was not found.") end
     return
   end
-  if ticks then
-    install("Attack-move waypoints", patchWaypoints, shift, setting(config, "waypoints", "continue_move"), ticks)
+  local routeFound, route = pcall(core.AOBScan, AOB_ROUTE)
+  -- read before the other changes move this code, installed after the waypoints read the route
+  local prepared, env = false, nil
+  if ticks and advance then prepared, env = pcall(prepareAdvance, shift, ticks) end
+  if ticks and waypoints then
+    install("Attack-move waypoints", patchWaypoints, shift, setting(config, "waypoints", "continue_move"), ticks, routeFound and route or nil)
+  end
+  if ticks and advance then
+    install("Advancing on a target", function()
+      if not prepared then error(env, 0) end
+      require("advance").install(env)
+    end)
   end
   if alt then
     install("Alt stacking", patchAltStacking, shift, setting(config, "stacking", "engines"))

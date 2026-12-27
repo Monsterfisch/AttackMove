@@ -8,3 +8,5 @@ tags.bugfixes: Bug fixes
 cat_unit_controls: Unit controls
 cat_unit_orders: Unit orders and targeting
 alt_engines: Alt-click on your own siege engines also just moves (no manning or leaving them)
+advance: "Shift-click on an enemy: shooting troops move into range"
+advance_tooltip: "Hold Shift and click an enemy unit or building with archers, crossbowmen, slingers, fire throwers, horse archers, catapults or fire ballistas selected. They walk until the target is in range and attack it. An enemy soldier who comes into range on the way is shot first, then they move on. Any other order ends it. Not for groups with melee troops or trebuchets."

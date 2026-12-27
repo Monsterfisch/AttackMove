@@ -35,5 +35,16 @@ options:
       type: boolean
       value: false
     header: '{{alt_engines}}'
+- url: attack-move.targets.advance
+  name: attack-move-targets-advance
+  display: UCP2Switch
+  contents:
+    type: boolean
+    value: false
+  category:
+  - '{{qol}}'
+  - '{{cat_unit_orders}}'
+  header: '{{advance}}'
+  text: '{{advance_tooltip}}'
 meta:
   version: 1.0.0
