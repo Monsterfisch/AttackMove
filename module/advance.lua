@@ -134,6 +134,9 @@ function M.install(env)
     "the shooting ranges") - 7 * 4
 
   hooks.registerHookCallback("afterInit", function()
+    -- Custom Projectiles fires only within the range its projectile file sets
+    local projectiles = modules["custom-projectiles"]
+    if projectiles and type(projectiles.getUnitRanges) == "function" then G.caps = projectiles:getUnitRanges() end
     local rebalancer = modules.rebalancer
     if not rebalancer then return end
     if type(rebalancer.getBowRanges) == "function" then G.bowRanges = rebalancer:getBowRanges() end
@@ -147,8 +150,10 @@ function M.install(env)
   local function building(id) return G.buildings + id * BUILDING_SIZE end
   local function group(id) return env.tribes + id * env.groupSize end
   local function rangeOf(kind)
-    return G.bowRanges and G.bowRanges[kind] or G.siegeRanges and G.siegeRanges[SIEGE_KEYS[kind]]
+    local reach = G.bowRanges and G.bowRanges[kind] or G.siegeRanges and G.siegeRanges[SIEGE_KEYS[kind]]
       or rd32(G.ranges + MOVABLE[kind] * 4)
+    local cap = G.caps and tonumber(G.caps[kind])
+    return cap and cap > 0 and cap < reach and cap or reach
   end
   local function distance(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) end
   local function tileAt(x, y)
