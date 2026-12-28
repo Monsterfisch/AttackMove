@@ -45,6 +45,9 @@ local AOB_ORDER_BUILDING = "8B 3D ? ? ? ? 8B 15 ? ? ? ? 8B F7 69 F6 2C 03 00 00 
 local AOB_TEAMS = "8B 0C 85 ? ? ? ? 8B 44 24 30 3B 0C 85 ? ? ? ?"
 local AOB_XBOW_RANGE = "83 FB 17 75 0B 8B 0D ? ? ? ? 0F AF C9 EB 44 83 FB 46"
 local AOB_TILE_ROWS = "8D 14 40 8B 1C 95 ? ? ? ? 50 03 D9"
+local ROW_EDGE = -8   -- a row's first column, 8 bytes before its "first tile minus first column"
+-- The Stop button: mov edx, [current group] / push 31 (stop) / push edx / ... / call
+local AOB_STOP = "8B 15 ? ? ? ? 6A 1F 52 B9 ? ? ? ? E8 ? ? ? ? 5E 5F C3"
 
 -- The range check of the cursor over an enemy unit / building, let through while Shift is held.
 local UNIT_CURSOR = [[
@@ -82,6 +85,16 @@ local CLICK = [[
 pushad
 call PAD
 popad
+ORIGINAL
+jmp RESUME
+]]
+local STOP = [[
+cmp dword [ACTIVE],0
+je stop_done
+pushad
+call PAD
+popad
+stop_done:
 ORIGINAL
 jmp RESUME
 ]]
@@ -132,6 +145,8 @@ function M.install(env)
   G.rows = rd32(env.scan(AOB_TILE_ROWS, "the map rows") + 6)
   G.ranges = env.readOperand(env.scan(AOB_XBOW_RANGE, "the shooting ranges"), { 5, { 0x8B, 0x0D } },
     "the shooting ranges") - 7 * 4
+  local stop = env.scan(AOB_STOP, "the Stop button")
+  if rd32(stop + 2) ~= env.tribes then error("the Stop button is not the code this module knows", 0) end
 
   hooks.registerHookCallback("afterInit", function()
     -- Custom Projectiles fires only within the range its projectile file sets
@@ -158,6 +173,9 @@ function M.install(env)
   local function distance(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) end
   local function tileAt(x, y)
     if x < 1 or y < 1 or x >= MAP_SIZE - 1 or y >= MAP_SIZE - 1 then return nil end
+    -- the map is a diamond: a row's tiles start this many columns in from either side
+    local edge = rd32(G.rows + ROW_EDGE + y * 12)
+    if x < edge or x >= MAP_SIZE - edge then return nil end
     return rd32(G.rows + y * 12) + x
   end
   local function alive(id, uid)
@@ -332,8 +350,7 @@ function M.install(env)
     local now, left = rd32(env.ticks), 0
     local men, foes = census(rd32(G.player))
     for g, S in pairs(groups) do
-      -- a loaded game starts another count
-      if now < S.start or not look(g, S, men[g], foes, now) then groups[g] = nil else left = left + 1 end
+      if not look(g, S, men[g], foes, now) then groups[g] = nil else left = left + 1 end
     end
     core.writeInteger(active, left)
   end
@@ -347,7 +364,7 @@ function M.install(env)
       local men = census(owner)[g]
       groups[g] = nil
       local now = rd32(env.ticks)
-      local S = { uid = rd32(group(g) + GROUP_UID), owner = owner, skip = {}, tries = 0, start = now, since = now }
+      local S = { uid = rd32(group(g) + GROUP_UID), owner = owner, skip = {}, tries = 0, since = now }
       if kind == 0xA then
         S.unit = rd32(G.clickedUnit)
         S.target = S.unit > 0 and rd32(unit(S.unit) + U.UID)
@@ -360,10 +377,21 @@ function M.install(env)
     core.writeInteger(active, next(groups) and 1 or 0)
   end
 
+  local function onStop()
+    groups[rd32(env.tribes)] = nil
+    core.writeInteger(active, next(groups) and 1 or 0)
+  end
+
   local kinds = core.allocate(256, true)
   for kind in pairs(MOVABLE) do core.writeByte(kinds + kind, 1) end
   local values = { SHIFT = env.shift, KINDS = kinds, U_TYPE = G.units + U.TYPE, ACTIVE = active, TICKS = env.ticks,
     LAST_LOOK = core.allocate(4, true), EVERY = EVERY }
+  -- a started or loaded game has none of the groups of the one before
+  local function newGame()
+    groups = {}
+    core.writeInteger(active, 0)
+    core.writeInteger(values.LAST_LOOK, 0)
+  end
 
   local unitCursor = env.scan(AOB_UNIT_RANGE, "the attack cursor's range on units") + 0x0A
   local buildingCursor = env.scan(AOB_BUILDING_RANGE, "the attack cursor's range on buildings")
@@ -380,6 +408,13 @@ function M.install(env)
   stage(order, 5, CLICK, env.originalBytes(order, 5))
   values.PAD = guarded(onTick)
   stage(env.route, 7, TICK, env.originalBytes(env.route, 7))
+  values.PAD = guarded(onStop)
+  stage(stop, 8, STOP, env.originalBytes(stop, 8))
+  modules["map-extensions"]:registerSection(name, {
+    initialize = newGame,
+    deserialize = newGame,
+    serialize = function() end,
+  })
   for _, patch in ipairs(patches) do env.jumpTo(patch[1], patch[2], patch[3]) end
   log(INFO, name .. ": Shift + click on an enemy sends shooting troops into range")
 end
