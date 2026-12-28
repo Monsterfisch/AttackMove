@@ -7,6 +7,6 @@ tags.behavior: Viselkedés
 tags.bugfixes: Hibajavítások
 cat_unit_controls: Egységirányítás
 cat_unit_orders: Egységparancsok és célpontok
-alt_engines: Alt-click on your own siege engines also just moves (no manning or leaving them)
+alt_engines: Alt+kattintás saját ostromgépekre szintén csak mozgat (kezelésbe vétel vagy kiszállás nélkül)
 advance: "Shift+kattintás egy ellenségre: a lövészek lőtávolságba vonulnak"
 advance_tooltip: "Tartsd lenyomva a Shiftet, és kattints egy ellenséges egységre vagy épületre kijelölt lövészekkel, katapultokkal vagy tűzballisztákkal. Addig mennek, amíg a célpont lőtávolságba nem kerül, majd megtámadják. Az útközben lőtávolságba kerülő ellenséges katonákat lövik először. Bármely más parancs megszakítja. Közelharcosokat vagy trebucheteket tartalmazó csoportra nem érvényes."
