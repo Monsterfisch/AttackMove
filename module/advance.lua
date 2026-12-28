@@ -31,7 +31,6 @@ local STRAY = 5               -- tiles a target may move before the group is sen
 local MAP_SIZE, UNIT_SIZE, BUILDING_SIZE = 400, 0x490, 0x32C
 local STATE_MOVING, STATE_WALKING = 0x65, 1
 local ATTACK_UNIT, ATTACK_BUILDING = 4, 9
-local FLAGS_TO_ROWS = 0x8A40F8 - 0x165160
 
 local U = { STATE = 0x8C, TYPE = 0x8E, OWNER = 0x96, UID = 0x98, AIM = 0xA0, X = 0xC4, Y = 0xC6, TILE = 0xD4,
   DYING = 0x2A0, ACTION = 0x2C0, GROUP = 0x2D8, SHOOT = 0x344 }
@@ -45,7 +44,10 @@ local AOB_ORDER_UNIT = "83 F8 0A 75 6A A1 ? ? ? ? 3B C7 74 43 8B 0D"
 local AOB_ORDER_BUILDING = "8B 3D ? ? ? ? 8B 15 ? ? ? ? 8B F7 69 F6 2C 03 00 00 8B 8E"
 local AOB_TEAMS = "8B 0C 85 ? ? ? ? 8B 44 24 30 3B 0C 85 ? ? ? ?"
 local AOB_XBOW_RANGE = "83 FB 17 75 0B 8B 0D ? ? ? ? 0F AF C9 EB 44 83 FB 46"
-local AOB_TILE_FLAGS = "F7 04 9D ? ? ? ? 00 01 00 00"
+local AOB_TILE_ROWS = "8D 14 40 8B 1C 95 ? ? ? ? 50 03 D9"
+local ROW_EDGE = -8   -- a row's first column, 8 bytes before its "first tile minus first column"
+-- The Stop button: mov edx, [current group] / push 31 (stop) / push edx / ... / call
+local AOB_STOP = "8B 15 ? ? ? ? 6A 1F 52 B9 ? ? ? ? E8 ? ? ? ? 5E 5F C3"
 
 -- The range check of the cursor over an enemy unit / building, let through while Shift is held.
 local UNIT_CURSOR = [[
@@ -86,6 +88,16 @@ popad
 ORIGINAL
 jmp RESUME
 ]]
+local STOP = [[
+cmp dword [ACTIVE],0
+je stop_done
+pushad
+call PAD
+popad
+stop_done:
+ORIGINAL
+jmp RESUME
+]]
 -- Once per living group and tick; lua only while a group is on its way and a look is due.
 local TICK = [[
 cmp dword [ACTIVE],0
@@ -107,7 +119,7 @@ jmp RESUME
 ]]
 
 -- env: scan, expectBytes, readOperand, readCallTarget, originalBytes, assemble, jumpTo from init.lua;
--- shift, ticks, tribes, groupSize, giveMove, route, enemySite, buildingSite
+-- shift, ticks, tribes, groupSize, giveMove, route, enemySite
 function M.install(env)
   local G, F = {}, {}
   local name = "attack-move"
@@ -130,11 +142,16 @@ function M.install(env)
   G.pathThis = env.readOperand(cursor, { 0xB3, { 0xB9 } }, "the path finder")
   F.connected = core.exposeCode(env.readCallTarget(cursor, 0xB8, "the area test"), 5, 1)
   G.teams = rd32(env.scan(AOB_TEAMS, "the team table") + 3)
-  G.rows = rd32(env.scan(AOB_TILE_FLAGS, "the tile flags") + 3) + FLAGS_TO_ROWS
+  G.rows = rd32(env.scan(AOB_TILE_ROWS, "the map rows") + 6)
   G.ranges = env.readOperand(env.scan(AOB_XBOW_RANGE, "the shooting ranges"), { 5, { 0x8B, 0x0D } },
     "the shooting ranges") - 7 * 4
+  local stop = env.scan(AOB_STOP, "the Stop button")
+  if rd32(stop + 2) ~= env.tribes then error("the Stop button is not the code this module knows", 0) end
 
   hooks.registerHookCallback("afterInit", function()
+    -- Custom Projectiles fires only within the range its projectile file sets
+    local projectiles = modules["custom-projectiles"]
+    if projectiles and type(projectiles.getUnitRanges) == "function" then G.caps = projectiles:getUnitRanges() end
     local rebalancer = modules.rebalancer
     if not rebalancer then return end
     if type(rebalancer.getBowRanges) == "function" then G.bowRanges = rebalancer:getBowRanges() end
@@ -148,12 +165,17 @@ function M.install(env)
   local function building(id) return G.buildings + id * BUILDING_SIZE end
   local function group(id) return env.tribes + id * env.groupSize end
   local function rangeOf(kind)
-    return G.bowRanges and G.bowRanges[kind] or G.siegeRanges and G.siegeRanges[SIEGE_KEYS[kind]]
+    local reach = G.bowRanges and G.bowRanges[kind] or G.siegeRanges and G.siegeRanges[SIEGE_KEYS[kind]]
       or rd32(G.ranges + MOVABLE[kind] * 4)
+    local cap = G.caps and tonumber(G.caps[kind])
+    return cap and cap > 0 and cap < reach and cap or reach
   end
   local function distance(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) end
   local function tileAt(x, y)
     if x < 1 or y < 1 or x >= MAP_SIZE - 1 or y >= MAP_SIZE - 1 then return nil end
+    -- the map is a diamond: a row's tiles start this many columns in from either side
+    local edge = rd32(G.rows + ROW_EDGE + y * 12)
+    if x < edge or x >= MAP_SIZE - edge then return nil end
     return rd32(G.rows + y * 12) + x
   end
   local function alive(id, uid)
@@ -328,8 +350,7 @@ function M.install(env)
     local now, left = rd32(env.ticks), 0
     local men, foes = census(rd32(G.player))
     for g, S in pairs(groups) do
-      -- a loaded game starts another count
-      if now < S.start or not look(g, S, men[g], foes, now) then groups[g] = nil else left = left + 1 end
+      if not look(g, S, men[g], foes, now) then groups[g] = nil else left = left + 1 end
     end
     core.writeInteger(active, left)
   end
@@ -343,7 +364,7 @@ function M.install(env)
       local men = census(owner)[g]
       groups[g] = nil
       local now = rd32(env.ticks)
-      local S = { uid = rd32(group(g) + GROUP_UID), owner = owner, skip = {}, tries = 0, start = now, since = now }
+      local S = { uid = rd32(group(g) + GROUP_UID), owner = owner, skip = {}, tries = 0, since = now }
       if kind == 0xA then
         S.unit = rd32(G.clickedUnit)
         S.target = S.unit > 0 and rd32(unit(S.unit) + U.UID)
@@ -356,10 +377,21 @@ function M.install(env)
     core.writeInteger(active, next(groups) and 1 or 0)
   end
 
+  local function onStop()
+    groups[rd32(env.tribes)] = nil
+    core.writeInteger(active, next(groups) and 1 or 0)
+  end
+
   local kinds = core.allocate(256, true)
   for kind in pairs(MOVABLE) do core.writeByte(kinds + kind, 1) end
   local values = { SHIFT = env.shift, KINDS = kinds, U_TYPE = G.units + U.TYPE, ACTIVE = active, TICKS = env.ticks,
     LAST_LOOK = core.allocate(4, true), EVERY = EVERY }
+  -- a started or loaded game has none of the groups of the one before
+  local function newGame()
+    groups = {}
+    core.writeInteger(active, 0)
+    core.writeInteger(values.LAST_LOOK, 0)
+  end
 
   local unitCursor = env.scan(AOB_UNIT_RANGE, "the attack cursor's range on units") + 0x0A
   local buildingCursor = env.scan(AOB_BUILDING_RANGE, "the attack cursor's range on buildings")
@@ -376,6 +408,13 @@ function M.install(env)
   stage(order, 5, CLICK, env.originalBytes(order, 5))
   values.PAD = guarded(onTick)
   stage(env.route, 7, TICK, env.originalBytes(env.route, 7))
+  values.PAD = guarded(onStop)
+  stage(stop, 8, STOP, env.originalBytes(stop, 8))
+  modules["map-extensions"]:registerSection(name, {
+    initialize = newGame,
+    deserialize = newGame,
+    serialize = function() end,
+  })
   for _, patch in ipairs(patches) do env.jumpTo(patch[1], patch[2], patch[3]) end
   log(INFO, name .. ": Shift + click on an enemy sends shooting troops into range")
 end

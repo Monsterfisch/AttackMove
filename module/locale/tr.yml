@@ -7,6 +7,6 @@ tags.behavior: Davranış
 tags.bugfixes: Hata düzeltmeleri
 cat_unit_controls: Birlik kontrolleri
 cat_unit_orders: Birlik emirleri ve hedefleme
-alt_engines: Alt-click on your own siege engines also just moves (no manning or leaving them)
+alt_engines: Kendi kuşatma araçlarınıza Alt+tıklama da yalnızca taşır (kullanma veya bırakma olmadan)
 advance: "Düşmana Shift+tıklama: atıcılar menzile girer"
 advance_tooltip: "Atıcılar, mancınıklar veya ateş balistaları seçiliyken Shift'i basılı tutup bir düşman birimine veya binasına tıklayın. Hedef menzile girene kadar ilerler ve saldırırlar. Yolda menzile giren düşman askerlerine önce ateş ederler. Başka bir emir bunu bitirir. Yakın dövüş birlikleri veya trebuşe içeren gruplar için geçerli değildir."
