@@ -31,7 +31,6 @@ local STRAY = 5               -- tiles a target may move before the group is sen
 local MAP_SIZE, UNIT_SIZE, BUILDING_SIZE = 400, 0x490, 0x32C
 local STATE_MOVING, STATE_WALKING = 0x65, 1
 local ATTACK_UNIT, ATTACK_BUILDING = 4, 9
-local FLAGS_TO_ROWS = 0x8A40F8 - 0x165160
 
 local U = { STATE = 0x8C, TYPE = 0x8E, OWNER = 0x96, UID = 0x98, AIM = 0xA0, X = 0xC4, Y = 0xC6, TILE = 0xD4,
   DYING = 0x2A0, ACTION = 0x2C0, GROUP = 0x2D8, SHOOT = 0x344 }
@@ -45,7 +44,7 @@ local AOB_ORDER_UNIT = "83 F8 0A 75 6A A1 ? ? ? ? 3B C7 74 43 8B 0D"
 local AOB_ORDER_BUILDING = "8B 3D ? ? ? ? 8B 15 ? ? ? ? 8B F7 69 F6 2C 03 00 00 8B 8E"
 local AOB_TEAMS = "8B 0C 85 ? ? ? ? 8B 44 24 30 3B 0C 85 ? ? ? ?"
 local AOB_XBOW_RANGE = "83 FB 17 75 0B 8B 0D ? ? ? ? 0F AF C9 EB 44 83 FB 46"
-local AOB_TILE_FLAGS = "F7 04 9D ? ? ? ? 00 01 00 00"
+local AOB_TILE_ROWS = "8D 14 40 8B 1C 95 ? ? ? ? 50 03 D9"
 
 -- The range check of the cursor over an enemy unit / building, let through while Shift is held.
 local UNIT_CURSOR = [[
@@ -107,7 +106,7 @@ jmp RESUME
 ]]
 
 -- env: scan, expectBytes, readOperand, readCallTarget, originalBytes, assemble, jumpTo from init.lua;
--- shift, ticks, tribes, groupSize, giveMove, route, enemySite, buildingSite
+-- shift, ticks, tribes, groupSize, giveMove, route, enemySite
 function M.install(env)
   local G, F = {}, {}
   local name = "attack-move"
@@ -130,7 +129,7 @@ function M.install(env)
   G.pathThis = env.readOperand(cursor, { 0xB3, { 0xB9 } }, "the path finder")
   F.connected = core.exposeCode(env.readCallTarget(cursor, 0xB8, "the area test"), 5, 1)
   G.teams = rd32(env.scan(AOB_TEAMS, "the team table") + 3)
-  G.rows = rd32(env.scan(AOB_TILE_FLAGS, "the tile flags") + 3) + FLAGS_TO_ROWS
+  G.rows = rd32(env.scan(AOB_TILE_ROWS, "the map rows") + 6)
   G.ranges = env.readOperand(env.scan(AOB_XBOW_RANGE, "the shooting ranges"), { 5, { 0x8B, 0x0D } },
     "the shooting ranges") - 7 * 4
 
