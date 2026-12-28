@@ -30,6 +30,13 @@ works at any time:
   waypoint and your Shift-click the next one (can be switched off).
 - Otherwise the first Shift-click starts a new route from where they stand.
 
+### Shift-click on an enemy
+
+With only shooting troops that can walk selected (archers, crossbowmen, slingers, fire throwers, horse
+archers, catapults, fire ballistas), hold **Shift** and click an enemy unit or building. They walk until
+it is in range and attack it. An enemy soldier who comes into range on the way is shot first, then they
+move on. If the target walks away they follow it. Any other order ends it. Setting `targets.advance`.
+
 ### Moving with Alt
 
 With troops selected, hold **Alt** and click:

@@ -8,3 +8,5 @@ tags.bugfixes: Correcciones
 cat_unit_controls: Control de unidades
 cat_unit_orders: Órdenes y objetivos de unidades
 alt_engines: Alt-click on your own siege engines also just moves (no manning or leaving them)
+advance: "Mayús+clic en un enemigo: los tiradores avanzan hasta tenerlo a tiro"
+advance_tooltip: "Mantén Mayús y haz clic en una unidad o edificio enemigo con tiradores, catapultas o balistas de fuego seleccionados. Avanzan hasta tener el objetivo a tiro y lo atacan. A los soldados enemigos que entren en su alcance por el camino les disparan primero. Cualquier otra orden lo cancela. No vale para grupos con tropas cuerpo a cuerpo o trabuquetes."

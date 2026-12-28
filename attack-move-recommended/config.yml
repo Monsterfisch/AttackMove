@@ -18,4 +18,8 @@ config-sparse:
           engines:
             contents:
               suggested-value: true
+        targets:
+          advance:
+            contents:
+              suggested-value: true
   plugins: {}

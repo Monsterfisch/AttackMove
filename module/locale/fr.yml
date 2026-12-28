@@ -8,3 +8,5 @@ tags.bugfixes: Corrections
 cat_unit_controls: Contrôle des unités
 cat_unit_orders: Ordres et ciblage des unités
 alt_engines: Alt-click on your own siege engines also just moves (no manning or leaving them)
+advance: "Maj+clic sur un ennemi : les tireurs avancent à portée"
+advance_tooltip: "Maintenez Maj et cliquez sur une unité ou un bâtiment ennemi avec des tireurs, catapultes ou balistes de feu sélectionnés. Ils avancent jusqu’à ce que la cible soit à portée, puis l’attaquent. Les soldats ennemis qui arrivent à portée en chemin sont visés d’abord. Tout autre ordre y met fin. Pas pour les groupes avec des troupes de mêlée ou des trébuchets."

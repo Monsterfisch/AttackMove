@@ -8,3 +8,5 @@ tags.bugfixes: Fehlerkorrekturen
 cat_unit_controls: Truppensteuerung
 cat_unit_orders: Truppenbefehle und Zielwahl
 alt_engines: Alt-Klick auf eigene Belagerungsmaschinen bewegt ebenfalls nur (kein Bemannen oder Verlassen)
+advance: "Umschalt-Klick auf einen Feind: Schützen rücken in Reichweite vor"
+advance_tooltip: "Umschalt halten und eine feindliche Einheit oder ein Gebäude anklicken, während Bogenschützen, Armbrustschützen, Schleuderer, Feuerwerfer, berittene Bogenschützen, Katapulte oder Feuerballisten ausgewählt sind. Sie gehen, bis das Ziel in Reichweite ist, und greifen es an. Feindliche Soldaten, die unterwegs in Reichweite kommen, werden zuerst beschossen, danach geht es weiter. Jeder andere Befehl beendet das. Nicht für Gruppen mit Nahkämpfern oder Triboken."

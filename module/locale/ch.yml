@@ -8,3 +8,5 @@ tags.bugfixes: 错误修复
 cat_unit_controls: 部队操控
 cat_unit_orders: 部队指令与目标
 alt_engines: Alt-click on your own siege engines also just moves (no manning or leaving them)
+advance: "Shift+点击敌人：远程部队前进到射程内"
+advance_tooltip: "选中弓箭手等远程部队、投石车或火焰弩炮时，按住Shift并点击敌方单位或建筑。部队会前进，直到目标进入射程后攻击。途中进入射程的敌方士兵会先被射击，然后继续前进。任何其他命令都会取消。含近战部队或抛石机的编队不适用。"
